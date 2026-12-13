@@ -7,7 +7,7 @@ DEFAULT_PREFERRED_TEAMS = ["Cubs"]
 
 class Config(api.PluginConfig):
     def __init__(self, config: api.MLBConfig) -> None:
-        self.date = config.parse_today()
+        self.parse_today = config.parse_today
         self.time_format = config.time_format
         self.scrolling_speed = config.scrolling_speed
 

@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, date
+from typing import Callable
 
 import statsapi
 
@@ -6,8 +7,12 @@ from bullpen.logging import LOGGER
 
 
 class Dates:
-    def __init__(self, dates, today: date):
-        self.today = today
+    def __init__(self, dates, parse_today: Callable[[], date]):
+        # The scoreboard runs for days at a time, so hold on to the callable and ask
+        # it for the date on every countdown rather than storing one. Storing it
+        # froze every countdown at the date the process started.
+        self._parse_today = parse_today
+        today = parse_today()
         year = today.year
         try:
             data_d = statsapi.get("season", {"sportId": 1, "seasonId": year})
@@ -18,7 +23,10 @@ class Dates:
                 self.__parse_important_dates(data_d["seasons"][0], year + 1)
         except Exception:
             LOGGER.exception("Failed to refresh important dates")
-            self.important_dates = [{"text": "None", "date": datetime(3000, 1, 1), "max_days": 1}]
+            # A date, like every other entry: subtracting one of these from today is
+            # how the countdown is measured, and datetime - date is a TypeError.
+            # max_days of 1 makes this sentinel render nothing, which is the intent.
+            self.important_dates = [{"text": "None", "date": datetime(3000, 1, 1).date(), "max_days": 1}]
         try:
             for date in dates:
                 d = date["date"]
@@ -30,17 +38,23 @@ class Dates:
 
         LOGGER.debug("Important dates: %s", self.important_dates)
 
+    @property
+    def today(self) -> date:
+        return self._parse_today()
+
     def next_important_date_string(self):
+        today = self.today
         date = self.next_important_date()
-        days = (date["date"] - self.today).days
+        days = (date["date"] - today).days
         if days < date["max_days"]:
             plural = "s" if days > 1 else ""
             return f"{days} day{plural} until {date['text']}!"
 
     def next_important_date(self):
+        today = self.today
         return min(
             self.important_dates,
-            key=lambda date: date["date"] - self.today if (date["date"] - self.today).days > 0 else timedelta.max,
+            key=lambda date: date["date"] - today if (date["date"] - today).days > 0 else timedelta.max,
         )
 
     def __parse_important_dates(self, dates, year):
