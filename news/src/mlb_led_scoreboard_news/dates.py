@@ -23,7 +23,10 @@ class Dates:
                 self.__parse_important_dates(data_d["seasons"][0], year + 1)
         except Exception:
             LOGGER.exception("Failed to refresh important dates")
-            self.important_dates = [{"text": "None", "date": datetime(3000, 1, 1), "max_days": 1}]
+            # A date, like every other entry: subtracting one of these from today is
+            # how the countdown is measured, and datetime - date is a TypeError.
+            # max_days of 1 makes this sentinel render nothing, which is the intent.
+            self.important_dates = [{"text": "None", "date": datetime(3000, 1, 1).date(), "max_days": 1}]
         try:
             for date in dates:
                 d = date["date"]
